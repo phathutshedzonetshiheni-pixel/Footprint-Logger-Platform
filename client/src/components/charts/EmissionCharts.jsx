@@ -46,9 +46,9 @@ export function CategoryDoughnut({ totalsByCategory }) {
   const sum = data.reduce((a, b) => a + b, 0)
   if (sum === 0) {
     return (
-      <p className="chart-empty" role="status">
-        No emissions in this view — add activities to see the chart.
-      </p>
+      <div className="chart-wrap chart-wrap--placeholder" role="status">
+        <p className="chart-empty">No emissions in this view — add activities to see the chart.</p>
+      </div>
     )
   }
 
@@ -87,7 +87,13 @@ export function WeeklyBar({ weeklyBreakdown }) {
     },
   }
 
-  if (!weeklyBreakdown?.length) return null
+  if (!weeklyBreakdown?.length) {
+    return (
+      <div className="chart-wrap chart-wrap--placeholder" role="status">
+        <p className="chart-empty">No daily totals for this week yet — log activities to see the chart.</p>
+      </div>
+    )
+  }
 
   return (
     <div className="chart-wrap" style={{ maxHeight: 280 }}>
