@@ -4,7 +4,7 @@ Web app for tracking daily CO₂-related activities, viewing summaries, and comp
 
 **GitHub:** [https://github.com/phathutshedzonetshiheni-pixel/Footprint-Logger-Platform](https://github.com/phathutshedzonetshiheni-pixel/Footprint-Logger-Platform)
 
-**Project root:** use the `footprint-logger-platform` folder (monorepo). An older standalone `footprint-logger-client` copy may still exist elsewhere; prefer this repository for submission.
+**Project root:** use the `footprint-logger-platform` folder (monorepo)
 
 ## Screenshots
 
