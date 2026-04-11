@@ -46,9 +46,11 @@ Highest-emission categories, tips, and weekly goal progress (example with saved 
 
 ### Dashboard (`/dashboard`)
 
-Totals, community comparison, weekly bar chart, category mix, and recent logs (signed-in users).
+Signed-in view: **summary cards** (all-time total, this week vs last week, day streak), **community comparison** (last seven days), **this week by day** bar chart, **all-time mix** doughnut by category, and **recent logs**.
 
-![Dashboard page](docs/screenshots/dashboard.png)
+![Dashboard — totals, community comparison, weekly bar chart, and category mix](docs/screenshots/dashboard.png)
+
+![Dashboard — charts and recent activity list](docs/screenshots/dashboard-recent-logs.png)
 
 ## Architecture
 
@@ -135,6 +137,7 @@ footprint-logger-platform/
 ├── docs/screenshots/         # UI screenshots (README)
 ├── client/                   # Vite + React frontend
 │   ├── index.html
+│   ├── vercel.json           # Prod: rewrite /api → hosted API; SPA fallback
 │   ├── vite.config.js        # Dev proxy to API
 │   └── src/
 │       ├── main.jsx          # App entry
@@ -176,6 +179,82 @@ Capstone highlights: activity logging with preset and custom entries, charts, gu
 - Build the client: `npm run build --prefix client`
 - Serve static files from your host or CDN; set `CLIENT_ORIGIN` to your real frontend URL and configure CORS.
 - Use a strong `JWT_SECRET` and HTTPS so httpOnly cookies stay secure.
+
+## Deploy with Render + Vercel
+
+Deploy the **Express API on Render** and the **Vite React app on Vercel**. The browser only talks to your Vercel URL; Vercel **rewrites** `/api/*` to Render so JWT cookies stay on one site (`SameSite=Lax`).
+
+**Prerequisites:** GitHub repo is public (or connected to both services). [MongoDB Atlas](https://www.mongodb.com/cloud/atlas) cluster exists; under **Network Access**, allow **`0.0.0.0/0`** (or your host’s docs) so Render can connect.
+
+### A. Render — API (Express)
+
+1. In [Render Dashboard](https://dashboard.render.com), **New +** → **Web Service**. Connect this GitHub repository.
+2. Use these settings:
+
+   | Field | Value |
+   |--------|--------|
+   | **Root Directory** | `server` |
+   | **Runtime** | Node (LTS) |
+   | **Build Command** | `npm install` |
+   | **Start Command** | `npm start` |
+   | **Instance type** | Free (or paid) |
+
+3. **Environment** → **Environment Variables** (add all of these):
+
+   | Key | Value |
+   |-----|--------|
+   | `MONGODB_URI` | Your Atlas SRV connection string (same idea as local `server/.env`). |
+   | `JWT_SECRET` | Long random string (do not reuse the example from `.env.example`). |
+   | `NODE_ENV` | `production` |
+   | `CLIENT_ORIGIN` | Skip for the first deploy; after step **C** you will set this to your **exact Vercel URL** (see **D**). For a first boot test only, you can temporarily use `http://localhost:5173` — production browsers on Vercel need the real origin. |
+
+4. Create the service and wait until it is **Live**. Open `https://<your-service-name>.onrender.com/api/health` — you should see `{"ok":true}` (or similar). Copy this **origin** only (e.g. `https://footprint-api-xxxx.onrender.com`) — no trailing slash, no `/api` suffix.
+
+5. Optional: **Settings** → **Health Check Path** → `/api/health`.
+
+### B. Git — point Vercel at the API
+
+1. In `client/vercel.json`, replace `https://YOUR_API_HOST.example.com` with your Render **origin** from step A4 (example: `https://footprint-api-xxxx.onrender.com`). The file should look like:
+
+   `"destination": "https://footprint-api-xxxx.onrender.com/api/:path*"`
+
+2. Commit and push to the branch Vercel deploys from (usually `main`).
+
+### C. Vercel — frontend (Vite)
+
+1. In [Vercel](https://vercel.com), **Add New…** → **Project** → import the same repository.
+2. **Configure Project:**
+
+   | Field | Value |
+   |--------|--------|
+   | **Root Directory** | `client` |
+   | **Framework Preset** | Vite (auto-detected) |
+   | **Build Command** | `npm run build` (default) |
+   | **Output Directory** | `dist` (default) |
+
+3. **Environment Variables** → **Production**:
+
+   | Key | Value |
+   |-----|--------|
+   | `VITE_API_URL` | Leave **unset**, or set to **`/api`** (same-origin; matches `vercel.json` rewrites). |
+
+4. Deploy. When it finishes, open the site and copy the **production URL** (e.g. `https://footprint-logger.vercel.app` or `https://footprint-logger-git-main-….vercel.app`). You need the **exact** origin (https, no path, no trailing slash).
+
+### D. Render — finish CORS for the real frontend
+
+1. Render → your Web Service → **Environment** → set **`CLIENT_ORIGIN`** to your Vercel URL from step C4. If you use both a production domain and a `*.vercel.app` preview URL, you can use a comma-separated list (same format as local `server/.env.example`).
+2. **Manual Deploy** → **Clear build cache & deploy** (or save env vars, which triggers a redeploy).
+
+### E. Verify
+
+1. Open your **Vercel** URL in a private window.
+2. Register / log in; open **Dashboard** or **Log activity**. If login fails or data never loads, check: `CLIENT_ORIGIN` matches the browser address bar exactly, `vercel.json` destination matches Render, and Atlas allows Render’s outbound IPs.
+
+### Notes
+
+- **Order:** Deploy Render (A) → edit `vercel.json` and push (B) → deploy Vercel (C) → set `CLIENT_ORIGIN` on Render (D).
+- **`server/package.json`** includes a local-only dependency `footprint-logger-platform": "file:.."`. Render clones the full repo, so installs usually succeed; if `npm install` fails on Render, remove that dependency line and the matching block in `server/package-lock.json`, commit, and redeploy.
+- **Custom domain:** If you add a domain on Vercel, append that origin to **`CLIENT_ORIGIN`** on Render and redeploy the API.
 
 ## Troubleshooting
 
